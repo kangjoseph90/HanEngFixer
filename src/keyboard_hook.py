@@ -38,6 +38,7 @@ class KeyboardBuffer:
         self.buffer = []
         self.on_trigger = on_trigger
         self._ctrl_pressed = False
+        self._shift_pressed = False
         self._lock = threading.Lock()
         
         # 리스너
@@ -66,6 +67,11 @@ class KeyboardBuffer:
     def _on_key_press(self, key):
         """키 눌림 이벤트 핸들러"""
         try:
+            # Shift 상태 추적
+            if key in (keyboard.Key.shift, keyboard.Key.shift_r, keyboard.Key.shift_l):
+                self._shift_pressed = True
+                return
+
             # Ctrl 상태 추적
             if key in (keyboard.Key.ctrl, keyboard.Key.ctrl_l, keyboard.Key.ctrl_r):
                 self._ctrl_pressed = True
@@ -85,14 +91,22 @@ class KeyboardBuffer:
             if key in self.MODIFIER_KEYS:
                 return
             
-            # 한/영 키 감지
+            # 한/영 키 감지 (Shift가 눌린 상태에서만 트리거)
             if hasattr(key, 'vk') and key.vk in (21, 25):
-                self._trigger_conversion()
+                if self._shift_pressed:
+                    self._trigger_conversion()
+                else:
+                    # Shift 없이 한영키만 누르면 단순 한영 전환이므로 버퍼 초기화
+                    # (이전 문맥이 끊기므로)
+                    self.reset("HanEng Toggle")
                 return
             
             # Alt Gr 감지
             if key == keyboard.Key.alt_gr:
-                self._trigger_conversion()
+                if self._shift_pressed:
+                    self._trigger_conversion()
+                else:
+                    self.reset("HanEng Toggle")
                 return
             
             # Backspace 처리
@@ -120,6 +134,8 @@ class KeyboardBuffer:
         """키 뗌 이벤트 핸들러"""
         if key in (keyboard.Key.ctrl, keyboard.Key.ctrl_l, keyboard.Key.ctrl_r):
             self._ctrl_pressed = False
+        if key in (keyboard.Key.shift, keyboard.Key.shift_l, keyboard.Key.shift_r):
+            self._shift_pressed = False
     
     def _on_click(self, x, y, button, pressed):
         """마우스 클릭 이벤트 핸들러"""
@@ -127,9 +143,10 @@ class KeyboardBuffer:
             self.reset("Mouse Click")
     
     def _trigger_conversion(self):
-        """변환 트리거 (한/영 키 눌림)"""
+        """변환 트리거 (Shift + 한/영 키)"""
         if self.on_trigger and self.buffer:
             buffer_copy = self.get_buffer()
+            # 변환 후 버퍼 초기화
             self.reset("Conversion Trigger")
             self.on_trigger(buffer_copy)
     

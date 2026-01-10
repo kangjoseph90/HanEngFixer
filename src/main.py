@@ -14,7 +14,6 @@ from converter import eng_to_kor
 from keyboard_hook import KeyboardBuffer
 from clipboard_handler import verify_and_correct
 from tray_icon import TrayIcon
-from detector import IntelligentDetector
 
 
 class HanEngFixer:
@@ -22,13 +21,6 @@ class HanEngFixer:
     
     def __init__(self):
         self.enabled = True
-        
-        # 데이터 파일 경로 설정
-        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        eng_dict_path = os.path.join(base_dir, 'data', 'english_common.txt')
-        
-        # 지능형 판단 엔진
-        self.detector = IntelligentDetector(english_dict_path=eng_dict_path)
         
         # 키보드 버퍼 (한/영 키 눌림 시 콜백 등록)
         self.buffer = KeyboardBuffer(on_trigger=self._on_trigger)
@@ -46,21 +38,47 @@ class HanEngFixer:
         
         if not buffer_content:
             return
-        
+            
         buffer_text = ''.join(buffer_content)
+        if not buffer_text:
+            return
         
-        # 1. 영타 -> 한글 변환 (메모리 내에서 먼저 수행)
-        converted_kor = eng_to_kor(buffer_text)
+        # 1. 스마트 단어별 변환 (강제 변환 모드)
+        # Shift + 한영키 Trigger이므로 사용자의 명시적 요청임 -> 무조건 변환 시도
+        import re
         
-        # 2. 지능형 판단: 변환할 가치가 있는가?
-        if self.detector.should_convert(buffer_text, converted_kor):
+        # 정규식으로 공백 포함 토큰 분리
+        tokens = re.split(r'(\s+)', buffer_text)
+        converted_tokens = []
+        
+        has_change = False
+        
+        for token in tokens:
+            if not token.strip():
+                converted_tokens.append(token)
+                continue
+                
+            # 무조건적인 변환 시도
+            word_converted = eng_to_kor(token)
+            
+            # 변환 결과가 다르면 적용 (검증 로직 생략)
+            if word_converted != token:
+                converted_tokens.append(word_converted)
+                has_change = True
+            else:
+                converted_tokens.append(token)
+                
+        final_converted_text = ''.join(converted_tokens)
+        
+        if has_change:
             try:
                 # 3. 실제 화면 수정 실행
-                verify_and_correct(buffer_content, eng_to_kor)
+                print(f"강제 변환 실행: '{buffer_text}' -> '{final_converted_text}'")
+                verify_and_correct(buffer_content, lambda _: final_converted_text)
             except Exception as e:
                 print(f"변환 오류: {e}")
         else:
-            print(f"변환 생략 (판단 결과: 영어 혹은 무효한 구조) - '{buffer_text}'")
+            print(f"변환 대상 없음 - '{buffer_text}'")
 
     
     def _on_toggle(self, enabled: bool):
@@ -84,7 +102,7 @@ class HanEngFixer:
         print()
         print("사용법:")
         print("  1. 영문 모드에서 한글을 타이핑합니다 (예: dkssud)")
-        print("  2. 한/영 키를 누르면 자동으로 한글로 변환됩니다 (예: 안녕)")
+        print("  2. Shift + 한/영 키를 누르면 자동으로 한글로 변환됩니다 (예: 안녕)")
         print()
         print("시스템 트레이에서 활성화/비활성화 또는 종료할 수 있습니다.")
         print()
