@@ -139,13 +139,3 @@ class TrayIcon:
             self._icon.title = f"한영 오타 수정기 ({status})"
 
 
-if __name__ == '__main__':
-    def on_toggle(enabled):
-        print(f"상태 변경: {'활성화' if enabled else '비활성화'}")
-    
-    def on_quit():
-        print("종료됨")
-    
-    print("시스템 트레이 테스트...")
-    tray = TrayIcon(on_toggle=on_toggle, on_quit=on_quit)
-    tray.run()

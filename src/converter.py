@@ -316,25 +316,3 @@ def kor_to_eng(text: str) -> str:
     return ''.join(result)
 
 
-if __name__ == '__main__':
-    # 테스트
-    test_cases = [
-        ('dkssud', '안녕'),
-        ('gksrmf', '한글'),
-        ('Qkqh', '빠보'),
-        ('dkssudgktepdy', '안녕하세요'),
-        ('ㅁㅎ', 'ak'),  # 역변환 테스트용
-    ]
-    
-    print("=== 영타 → 한글 테스트 ===")
-    for eng, expected in test_cases[:-1]:
-        result = eng_to_kor(eng)
-        status = "✓" if result == expected else "✗"
-        print(f"{status} '{eng}' → '{result}' (기대값: '{expected}')")
-    
-    print("\n=== 한글 → 영타 테스트 ===")
-    for eng, kor in test_cases[:-1]:
-        result = kor_to_eng(kor)
-        # 대소문자 무시하고 비교
-        status = "✓" if result.lower() == eng.lower() else "✗"
-        print(f"{status} '{kor}' → '{result}' (기대값: '{eng}')")
