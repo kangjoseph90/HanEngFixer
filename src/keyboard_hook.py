@@ -39,6 +39,7 @@ class KeyboardBuffer:
         self.on_trigger = on_trigger
         self._ctrl_pressed = False
         self._shift_pressed = False
+        self._pending_reset = False  # 한영키 눌림 후 다음 키에서 초기화할지 여부
         self._lock = threading.Lock()
         
         # 리스너
@@ -79,11 +80,13 @@ class KeyboardBuffer:
             
             # Ctrl 조합 시 버퍼 초기화 (복사/붙여넣기 등)
             if self._ctrl_pressed:
+                self._pending_reset = False
                 self.reset("Ctrl Combination")
                 return
             
             # 버퍼 초기화가 필요한 키
             if key in self.RESET_KEYS:
+                self._pending_reset = False
                 self.reset("Special Key")
                 return
             
@@ -94,20 +97,29 @@ class KeyboardBuffer:
             # 한/영 키 감지 (Shift가 눌린 상태에서만 트리거)
             if hasattr(key, 'vk') and key.vk in (21, 25):
                 if self._shift_pressed:
+                    # Shift+한영키 = 변환: pending 취소하고 변환 진행
+                    self._pending_reset = False
                     self._trigger_conversion()
                 else:
-                    # Shift 없이 한영키만 누르면 단순 한영 전환이므로 버퍼 초기화
-                    # (이전 문맥이 끊기므로)
-                    self.reset("HanEng Toggle")
+                    # Shift 없이 한영키만 누르면 pending reset 설정
+                    # (다음 키 입력 시 버퍼 초기화)
+                    self._pending_reset = True
                 return
             
             # Alt Gr 감지
             if key == keyboard.Key.alt_gr:
                 if self._shift_pressed:
+                    self._pending_reset = False
                     self._trigger_conversion()
                 else:
-                    self.reset("HanEng Toggle")
+                    self._pending_reset = True
                 return
+            
+            # --- 아래부터는 실제 입력을 처리하는 키들 ---
+            # pending_reset이 설정되어 있으면 먼저 버퍼 초기화
+            if self._pending_reset:
+                self._pending_reset = False
+                self.reset("HanEng Toggle (Delayed)")
             
             # Backspace 처리
             if key == keyboard.Key.backspace:
@@ -140,6 +152,7 @@ class KeyboardBuffer:
     def _on_click(self, x, y, button, pressed):
         """마우스 클릭 이벤트 핸들러"""
         if pressed:
+            self._pending_reset = False
             self.reset("Mouse Click")
     
     def _trigger_conversion(self):
