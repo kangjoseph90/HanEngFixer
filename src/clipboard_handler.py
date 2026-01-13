@@ -50,6 +50,7 @@ class ClipboardHandler:
         
         time.sleep(self._delay)
     
+    
     def select_text(self, length: int) -> str:
         """
         커서 왼쪽의 텍스트를 선택하고 클립보드로 복사
@@ -59,62 +60,73 @@ class ClipboardHandler:
         except:
             original_clipboard = ''
         
+        # 클립보드 비우기 (복사 성공 여부 확인용)
         try:
             pyperclip.copy('')
         except:
             pass
         
         # Shift + Left로 텍스트 선택
+        # 윈도우 10 등에서 키 입력 씹힘 방지를 위해 약간 딜레이 추가
         self._type_with_shift(Key.left, length)
+        time.sleep(0.05) 
         
         # 선택된 텍스트 복사 (Ctrl + C)
         with self.keyboard.pressed(Key.ctrl):
-            self._press_key('c', delay=0.005)
+            self._press_key('c', delay=0.01)
         
-        time.sleep(0.01)
-        
-        try:
-            selected_text = pyperclip.paste()
-        except:
-            selected_text = ''
+        # 클립보드에 데이터가 들어올 때까지 대기 (최대 0.5초)
+        selected_text = ''
+        for _ in range(10):  # 0.05 * 10 = 0.5초
+            time.sleep(0.05)
+            try:
+                txt = pyperclip.paste()
+                if txt:  # 빈 문자열이 아니면 성공으로 간주
+                    selected_text = txt
+                    break
+            except:
+                pass
         
         return selected_text, original_clipboard
     
     def replace_selected_text(self, new_text: str):
         """선택된 텍스트를 새 텍스트로 교체"""
-        self._press_key(Key.backspace, delay=0.01)
+        self._press_key(Key.backspace, delay=0.02)
         
         try:
             pyperclip.copy(new_text)
+            # 복사 후 붙여넣기 준비 시간
+            time.sleep(0.05)
             with self.keyboard.pressed(Key.ctrl):
-                self._press_key('v', delay=0.01)
+                self._press_key('v', delay=0.02)
         except:
             self.keyboard.type(new_text)
         
-        time.sleep(0.05)
+        time.sleep(0.1)
     
     def direct_delete_and_paste(self, length: int, new_text: str):
         """선택 과정 없이 즉시 지우고 붙여넣기"""
         for _ in range(length):
             self.keyboard.press(Key.backspace)
             self.keyboard.release(Key.backspace)
+            time.sleep(0.005) # 백스페이스 간 안전 딜레이
             
         try:
             pyperclip.copy(new_text)
-            if self._wait_for_clipboard(new_text):
+            if self._wait_for_clipboard(new_text, timeout=0.5):
                 with self.keyboard.pressed(Key.ctrl):
-                    self._press_key('v', delay=0.01)
+                    self._press_key('v', delay=0.02)
             else:
                 # 실패 시 재시도
-                time.sleep(0.1)
+                time.sleep(0.2)
                 pyperclip.copy(new_text)
                 with self.keyboard.pressed(Key.ctrl):
-                    self._press_key('v', delay=0.01)
+                    self._press_key('v', delay=0.05)
         except:
             self.keyboard.type(new_text)
 
-        # Race Condition 방지 (안정성 확보)
-        time.sleep(0.15)
+        # Race Condition 방지 (안정성 확보) - 윈도우 10 등 느린 환경 고려하여 증가
+        time.sleep(0.3)
 
     def cancel_selection(self):
         """선택 취소 (커서를 오른쪽으로 이동)"""
