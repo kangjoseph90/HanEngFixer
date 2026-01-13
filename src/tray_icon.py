@@ -4,10 +4,18 @@
 시스템 트레이에 아이콘을 표시하고 메뉴를 제공합니다.
 """
 
+import sys
 import pystray
 from PIL import Image, ImageDraw
 from typing import Callable, Optional
 import threading
+
+# 시작 프로그램 관리
+try:
+    from startup_manager import is_registered, toggle_startup
+    STARTUP_AVAILABLE = True
+except ImportError:
+    STARTUP_AVAILABLE = False
 
 
 def create_icon_image(color: str = 'green', size: int = 64) -> Image.Image:
@@ -76,15 +84,34 @@ class TrayIcon:
     
     def _create_menu(self) -> pystray.Menu:
         """트레이 메뉴 생성"""
-        return pystray.Menu(
+        menu_items = [
             pystray.MenuItem(
                 lambda text: "✓ 활성화됨" if self.enabled else "비활성화됨",
                 self._on_toggle_click,
                 default=True
             ),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("종료", self._on_quit_click)
-        )
+        ]
+        
+        # 시작 프로그램 옵션 (빌드된 exe에서만 표시)
+        if STARTUP_AVAILABLE and getattr(sys, 'frozen', False):
+            menu_items.append(
+                pystray.MenuItem(
+                    lambda text: "✓ 시작 프로그램" if is_registered() else "시작 프로그램",
+                    self._on_startup_click
+                )
+            )
+            menu_items.append(pystray.Menu.SEPARATOR)
+        
+        menu_items.append(pystray.MenuItem("종료", self._on_quit_click))
+        
+        return pystray.Menu(*menu_items)
+    
+    def _on_startup_click(self, icon, item):
+        """시작 프로그램 등록/해제 토글"""
+        if STARTUP_AVAILABLE:
+            new_state, msg = toggle_startup()
+            print(msg)
     
     def _on_toggle_click(self, icon, item):
         """활성화/비활성화 토글"""

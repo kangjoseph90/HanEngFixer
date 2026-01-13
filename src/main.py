@@ -7,8 +7,15 @@ HanEngFixer - 한영 오타 자동 수정기
 import sys
 import os
 
-# 모듈 경로 추가
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# 모듈 경로 추가 (src 폴더를 path에 추가하여 내부 모듈 참조 가능하게 함)
+current_dir = os.path.dirname(os.path.abspath(__file__))
+if current_dir not in sys.path:
+    sys.path.insert(0, current_dir)
+if getattr(sys, 'frozen', False):
+    # PyInstaller bundle path
+    bundle_dir = sys._MEIPASS
+    if bundle_dir not in sys.path:
+        sys.path.insert(0, bundle_dir)
 
 from converter import eng_to_kor
 from keyboard_hook import KeyboardBuffer
